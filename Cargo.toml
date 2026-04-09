@@ -5,4 +5,4 @@ edition = "2024"
 
 [dependencies]
 eonix_mm = { git = "https://github.com/project-eonix/eonix-mm.git" }
-eonix_sync = { git = "https://github.com/project-eonix/eonix-sync.git" }
+eonix_spin = { git = "https://github.com/project-eonix/eonix-sync.git" }

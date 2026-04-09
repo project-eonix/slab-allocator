@@ -3,7 +3,7 @@
 use core::ptr::NonNull;
 
 use eonix_mm::paging::{FolioList, FolioListSized};
-use eonix_sync::Spin;
+use eonix_spin::{Spin, SpinContext};
 
 #[repr(C)]
 pub union SlabSlot {
@@ -115,6 +115,7 @@ where
 }
 
 unsafe impl<P, const COUNT: usize> Send for SlabAlloc<P, COUNT> where P: SlabPageAlloc {}
+
 unsafe impl<P, const COUNT: usize> Sync for SlabAlloc<P, COUNT> where P: SlabPageAlloc {}
 
 impl<L, const COUNT: usize> SlabAlloc<L, COUNT>
@@ -129,19 +130,27 @@ where
         }
     }
 
-    pub fn alloc(&self, mut size: usize) -> NonNull<u8> {
+    pub fn alloc<C>(&self, mut size: usize) -> NonNull<u8>
+    where
+        C: SpinContext,
+    {
         size = size.max(8);
         let idx = size.next_power_of_two().trailing_zeros() - 3;
-        self.slabs[idx as usize].lock().alloc(&self.alloc)
+        self.slabs[idx as usize].lock_ctx::<C>().alloc(&self.alloc)
     }
 
-    pub unsafe fn dealloc(&self, ptr: NonNull<u8>, mut size: usize) {
+    pub unsafe fn dealloc<C>(&self, ptr: NonNull<u8>, mut size: usize)
+    where
+        C: SpinContext,
+    {
         size = size.max(8);
         let idx = size.next_power_of_two().trailing_zeros() - 3;
 
         unsafe {
             // SAFETY:
-            self.slabs[idx as usize].lock().dealloc(ptr, &self.alloc);
+            self.slabs[idx as usize]
+                .lock_ctx::<C>()
+                .dealloc(ptr, &self.alloc);
         }
     }
 }
